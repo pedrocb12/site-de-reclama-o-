@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reclamação do RPG — Zoação</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#9b5cf6;--muted:#9aa4b2}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Helvetica,Arial;color:#e6eef8;background:linear-gradient(180deg,#071021 0%, #081428 60%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}
+    .wrap{width:100%;max-width:980px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:22px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;gap:16px}
+    header h1{margin:0;font-size:20px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+    .card{background:rgba(255,255,255,0.02);padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    .card h2{margin:0 0 8px 0;font-size:16px}
+    .messages{min-height:180px;display:flex;flex-direction:column;gap:8px}
+    .msg{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:10px;border-radius:8px;border:1px dashed rgba(255,255,255,0.03);font-size:14px}
+    form{display:flex;flex-direction:column;gap:10px}
+    input[type=text]{padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(0,0,0,0.2);color:inherit}
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{
+      padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:600;background:linear-gradient(90deg,var(--accent),#4f46e5);color:white;position:relative;user-select:none
+    }
+    .btn:focus{outline:3px solid rgba(155,92,246,0.18)}
+    .hint{font-size:13px;color:var(--muted)}
+    footer{margin-top:14px;font-size:13px;color:var(--muted)}
+
+    /* area onde o botão pode correr */
+    .run-area{position:relative;height:130px;border-radius:8px;border:1px dashed rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .run-area p{margin:0;padding:0;color:var(--muted)}
+
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.run-area{height:110px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42'><rect rx='9' width='42' height='42' fill='%239b5cf6'/><text x='50%' y='55%' font-size='18' font-family='Arial' fill='white' text-anchor='middle'>R</text></svg>" alt="logo" style="width:42px;height:42px;border-radius:9px;"/>
+      <div>
+        <h1>Reclamação do RPG — Só de zoeira</h1>
+        <div style="font-size:13px;color:var(--muted)">Aperte o botão... se conseguir.</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Mensagens salvas</h2>
+        <div id="messages" class="messages" aria-live="polite">
+          <!-- mensagens aparecerão aqui -->
+        </div>
+        <footer id="count" style="margin-top:10px;color:var(--muted)"></footer>
+      </section>
+
+      <aside class="card">
+        <h2>Deixe sua "reclamação"</h2>
+        <form id="complaintForm" onsubmit="return false;">
+          <input id="inputText" type="text" placeholder="Escreva sua reclamação... (opcional)" aria-label="texto de reclamação">
+
+          <div class="run-area" id="runArea" title="O botão gosta de correr">
+            <p>O botão de enviar não gosta de você chegar perto dele...</p>
+            <button id="sendBtn" class="btn" aria-label="Enviar">Enviar</button>
+          </div>
+
+          <div class="controls">
+            <button id="forceBtn" class="btn" type="button">Forçar enviar</button>
+            <div class="hint">Ou pressione Enter no campo de texto.</div>
+          </div>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // Chave localStorage
+    const STORAGE_KEY = 'rpgReclamacoesZoacao_v1';
+
+    // Mensagem que deve ser salva quando enviar (por zoeira)
+    const FIXED_MESSAGE = 'nao precisa mudar nada eu amo o rpg';
+
+    // Elementos
+    const messagesEl = document.getElementById('messages');
+    const countEl = document.getElementById('count');
+    const sendBtn = document.getElementById('sendBtn');
+    const forceBtn = document.getElementById('forceBtn');
+    const inputText = document.getElementById('inputText');
+    const runArea = document.getElementById('runArea');
+
+    // Carrega mensagens do localStorage
+    function loadMessages(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      let arr = [];
+      try{ arr = raw ? JSON.parse(raw) : []; }catch(e){ arr = []; }
+      messagesEl.innerHTML = '';
+      if(arr.length === 0){
+        messagesEl.innerHTML = '<div class="msg">Nenhuma reclamação ainda. Seja o primeiro (boa sorte clicando no botão).</div>';
+      } else {
+        arr.forEach(m => {
+          const d = document.createElement('div'); d.className = 'msg'; d.textContent = m; messagesEl.appendChild(d);
+        });
+      }
+      countEl.textContent = `${arr.length} mensagem(s) salvas`;
+    }
+
+    // Salva sempre a FIXED_MESSAGE (é zoeira)
+    function saveFixedMessage(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      let arr = raw ? JSON.parse(raw) : [];
+      arr.unshift(FIXED_MESSAGE);
+      // manter só as 50 mensagens mais recentes
+      arr = arr.slice(0,50);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      loadMessages();
+      // animação de confirmação
+      sendBtn.textContent = 'Enviado ✅';
+      sendBtn.disabled = true;
+      setTimeout(()=>{ sendBtn.textContent = 'Enviar'; sendBtn.disabled = false; }, 1100);
+    }
+
+    // Forçar envio (ignora fuga)
+    forceBtn.addEventListener('click', ()=>{
+      saveFixedMessage();
+    });
+
+    // Permitir envio via Enter
+    inputText.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        saveFixedMessage();
+      }
+    });
+
+    // Logica do botão fugindo
+    (function setupDodging(){
+      const areaRect = () => runArea.getBoundingClientRect();
+      const btn = sendBtn;
+
+      // posiciona o botão no centro inicialmente
+      btn.style.position = 'absolute';
+      btn.style.left = '50%';
+      btn.style.top = '62%';
+      btn.style.transform = 'translate(-50%, -50%)';
+
+      // Quando o mouse se aproxima, o botão pula pra outra posição aleatória
+      runArea.addEventListener('mousemove', (ev)=>{
+        const rect = areaRect();
+        const bx = btn.offsetLeft + btn.offsetWidth/2;
+        const by = btn.offsetTop + btn.offsetHeight/2;
+        // posição do mouse relativa à area
+        const mx = ev.clientX - rect.left;
+        const my = ev.clientY - rect.top;
+        const dx = bx - mx;
+        const dy = by - my;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        // se o mouse estiver muito perto, move o botão
+        if(dist < 110){ // limiar de proximidade
+          // calcula nova posição aleatória dentro da area
+          const padding = 12;
+          const minX = padding;
+          const minY = padding;
+          const maxX = rect.width - btn.offsetWidth - padding;
+          const maxY = rect.height - btn.offsetHeight - padding;
+          // tenta encontrar uma posição distante do mouse
+          let nx, ny;
+          let attempts = 0;
+          do{
+            nx = Math.random() * (maxX - minX) + minX;
+            ny = Math.random() * (maxY - minY) + minY;
+            attempts++;
+          }while(Math.hypot(nx - mx, ny - my) < 90 && attempts < 12);
+
+          // animação suave
+          btn.style.transition = 'left 0.18s ease, top 0.18s ease, transform 0.18s ease';
+          btn.style.left = nx + 'px';
+          btn.style.top = ny + 'px';
+          btn.style.transform = 'none';
+          // depois de 200ms remove a transição para não atrapalhar arrastes
+          setTimeout(()=>{ btn.style.transition = ''; }, 220);
+        }
+      });
+
+      // Se o usuário clicar mesmo assim, registra o envio
+      btn.addEventListener('click', (e)=>{
+        e.preventDefault();
+        saveFixedMessage();
+      });
+
+      // Se o usuário tocar na tela (mobile), o botão foge quando tocar
+      runArea.addEventListener('touchstart', (e)=>{
+        const touch = e.touches[0];
+        if(!touch) return;
+        const rect = areaRect();
+        const mx = touch.clientX - rect.left;
+        const my = touch.clientY - rect.top;
+        // move para um canto aleatório
+        const nx = Math.random() * (rect.width - btn.offsetWidth);
+        const ny = Math.random() * (rect.height - btn.offsetHeight);
+        btn.style.left = nx + 'px'; btn.style.top = ny + 'px'; btn.style.transform = 'none';
+      });
+
+      // Resetar posição quando redimensionar
+      window.addEventListener('resize', ()=>{
+        btn.style.left = '50%'; btn.style.top = '62%'; btn.style.transform = 'translate(-50%, -50%)';
+      });
+    })();
+
+    // Inicialização
+    loadMessages();
+  </script>
+</body>
+</html>
